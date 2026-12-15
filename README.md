@@ -1,52 +1,72 @@
 # 📒 OpenKhata
 
-A local-first digital khata for a small kirana shop.
+A local-first digital khata (credit ledger) for a small kirana shop. It is a working prototype built for a real shop's use case, with voice entry that always asks the shopkeeper to confirm before saving.
 
-OpenKhata lets a shopkeeper record customer credit using typed entry or voice. AI assists with transcription and extraction, but the shopkeeper confirms the transaction before anything is written to the ledger.
+Everything runs on your own computer. There is no cloud service and no account.
 
-## Core flow
+## How it works
 
-Voice → Local Whisper → Transcript → Local Gemma 3 4B → Structured transaction → Human confirmation → SQLite
+Voice → Whisper (local) → transcript → Gemma 3 4B via Ollama (local) → structured transaction → **shopkeeper confirms** → SQLite
+
+AI only suggests. The ledger never saves an AI result without a human confirming it.
 
 ## Features
 
-- Quick typed credit/payment entry
-- Browser voice recording
-- Local Whisper transcription
-- Local Gemma 3 4B extraction through Ollama
-- Human confirmation before saving voice transactions
-- Ambiguous amounts are not silently selected
-- Existing-customer selection for unrecognised spoken names
-- Explicit confirmation before creating a new customer
-- SQLite customer ledger
-- Optional WhatsApp reminder with a pre-filled message
-- No automatic WhatsApp sending
+- Typed credit and payment entry
+- Browser voice recording with local Whisper transcription
+- Gemma 3 4B extracts customer, amount, items and credit/payment type
+- Safety rules applied after the model (see below)
+- Pick an existing customer when a spoken name is not recognised; creating a new customer needs explicit confirmation
+- SQLite ledger with per-customer balance and history
+- Optional WhatsApp reminder: opens a pre-filled message link. Nothing is sent automatically.
+
+## Safety rules (tested)
+
+- If two different money amounts are spoken, the amount is cleared and you must choose.
+- Numbers that are quantities ("5 kg") are not treated as money.
+- A future promise ("500 taka debe") is not recorded as a payment.
+- Low model confidence forces confirmation.
+- The database only accepts positive whole-rupee amounts and known transaction types.
 
 ## Known limitations
 
-Whisper medium can mishear Bengali/Hindi/English code-mixed speech and can produce names in different scripts. Voice is therefore an assisted workflow rather than an automatic write path.
+- Whisper `medium` can mishear Bengali, Hindi and English mixed speech and may write names in different scripts. That is why voice is an assisted flow, not an automatic one.
+- Gemma 3 4B can still misread a sentence. The safety rules reduce that risk but do not remove it.
+- No live demo: it needs Ollama and Whisper on your machine. Voice is slow on CPU.
+- Single user, single shop. No login, no backup, no multi-device sync.
+- Tested on the rules and the ledger code, not on a large set of real voice recordings.
 
 ## Requirements
 
 - Python 3.11+
 - FFmpeg
-- Ollama
-- Gemma 3 4B
+- [Ollama](https://ollama.com) with the `gemma3:4b` model
+- Disk space and time for the Whisper `medium` model download
 
 ## Setup
 
-    git clone https://github.com/ishaanchowdhury1/OpenKhata.git
-    cd OpenKhata
-    python -m venv .venv
-    source .venv/bin/activate
-    pip install -r requirements.txt
-    ollama pull gemma3:4b
-    python -m streamlit run app/ui.py
+```bash
+git clone https://github.com/ishaanchowdhury1/OpenKhata.git
+cd OpenKhata
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+ollama pull gemma3:4b
+python -m streamlit run app/ui.py
+```
 
-## Data
+## Data and privacy
 
-Customer data is stored locally in data/openkhata.db. The data directory is ignored by Git.
+Customer data is stored only in `data/openkhata.db` on your computer. The `data/` folder, database files and audio recordings are ignored by Git. Voice recordings are saved under `data/audio/`.
 
 ## Tests
 
-    python -m pytest tests -q
+```bash
+python -m pytest tests -q
+```
+
+18 tests cover the extraction safety rules, the SQLite ledger (using a temporary database) and the WhatsApp link. They do not need Ollama running or Whisper installed.
+
+## License
+
+MIT
