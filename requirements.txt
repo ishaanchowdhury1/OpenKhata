@@ -1,5 +1,2 @@
 streamlit>=1.40
-ollama
 pydantic>=2
-openai-whisper
-torch

@@ -1,0 +1,4 @@
+-r requirements.txt
+ollama
+openai-whisper
+torch
