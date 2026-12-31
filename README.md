@@ -1,5 +1,7 @@
 # 📒 OpenKhata
 
+[![Tests](https://github.com/ishaanchowdhury1/OpenKhata/actions/workflows/tests.yml/badge.svg)](https://github.com/ishaanchowdhury1/OpenKhata/actions/workflows/tests.yml)
+
 A local-first digital khata (credit ledger) for a small kirana shop. It is a working prototype built for a real shop's use case, with voice entry that always asks the shopkeeper to confirm before saving.
 
 Everything runs on your own computer. There is no cloud service and no account.
@@ -62,10 +64,11 @@ Customer data is stored only in `data/openkhata.db` on your computer. The `data/
 ## Tests
 
 ```bash
-python -m pytest tests -q
+pip install -r requirements-dev.txt
+pytest -q
 ```
 
-18 tests cover the extraction safety rules, the SQLite ledger (using a temporary database) and the WhatsApp link. They do not need Ollama running or Whisper installed.
+30 tests cover the extraction safety rules, the SQLite ledger (using a temporary database, including duplicate-submit idempotency and database-level constraints) and the WhatsApp link. They do not need Ollama, Whisper, or PyTorch installed.
 
 ## License
 

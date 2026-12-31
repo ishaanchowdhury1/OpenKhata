@@ -2,7 +2,6 @@ import json
 import re
 from typing import Literal
 
-import ollama
 from pydantic import BaseModel, Field, ValidationError
 
 
@@ -461,6 +460,8 @@ Return JSON only.
     # -------------------------
     # Attempt 1
     # -------------------------
+
+    import ollama
 
     response = ollama.chat(
         model=model,
