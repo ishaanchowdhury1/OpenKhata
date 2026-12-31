@@ -66,9 +66,16 @@ git clone https://github.com/ishaanchowdhury1/OpenKhata.git
 cd OpenKhata
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-voice.txt
 ollama pull gemma3:4b
 python -m streamlit run app/ui.py
+```
+
+For demo mode or typed entries only (without Whisper, PyTorch, or Ollama), install the light requirements instead:
+
+```bash
+pip install -r requirements.txt
+OPENKHATA_DEMO=1 python -m streamlit run app/ui.py
 ```
 
 ## Data and privacy
