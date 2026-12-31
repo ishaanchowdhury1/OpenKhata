@@ -10,8 +10,6 @@ from app.ledger import (
     get_or_create_customer,
     update_customer_phone,
 )
-from app.whisper_transcriber import transcribe_audio
-from app.gemma_extractor import extract_transaction
 from app.whatsapp import build_reminder_link
 
 
@@ -37,6 +35,9 @@ st.set_page_config(
 
 if "entry_version" not in st.session_state:
     st.session_state.entry_version = 0
+
+if "entry_submit_id" not in st.session_state:
+    st.session_state.entry_submit_id = uuid.uuid4().hex
 
 if "success_message" not in st.session_state:
     st.session_state.success_message = None
@@ -198,6 +199,7 @@ with tab1:
                 amount_inr=int(amount),
                 description=description.strip() or None,
                 due_date_text=due_date.strip() or None,
+                idempotency_key=f"quick:{st.session_state.entry_submit_id}",
             )
 
             st.session_state.success_message = (
@@ -206,6 +208,7 @@ with tab1:
             )
 
             st.session_state.entry_version += 1
+            st.session_state.entry_submit_id = uuid.uuid4().hex
             st.rerun()
 
 
@@ -253,6 +256,8 @@ with tab2:
                 with st.spinner(
                     "Whisper is transcribing locally..."
                 ):
+                    from app.whisper_transcriber import transcribe_audio
+
                     transcript = transcribe_audio(audio_path)
 
                 if not transcript.strip():
@@ -268,12 +273,12 @@ with tab2:
                     with st.spinner(
                         "Gemma is extracting the transaction locally..."
                     ):
+                        from app.gemma_extractor import extract_transaction
+
                         result = extract_transaction(transcript)
 
                     st.session_state.voice_result = result
-                    st.session_state.voice_extraction_id = (
-                        uuid.uuid4().hex[:10]
-                    )
+                    st.session_state.voice_extraction_id = uuid.uuid4().hex
 
                     st.success("Extraction complete.")
 
@@ -618,6 +623,7 @@ with tab2:
                     amount_inr=int(amount),
                     description=description.strip() or None,
                     due_date_text=due_date.strip() or None,
+                    idempotency_key=f"voice:{extraction_id}",
                 )
 
                 st.session_state.success_message = (

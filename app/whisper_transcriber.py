@@ -1,9 +1,5 @@
 from pathlib import Path
 
-import torch
-import whisper
-
-
 MODEL_NAME = "medium"
 
 _model = None
@@ -11,6 +7,8 @@ _model = None
 
 def get_device() -> str:
     """Use Apple's MPS GPU when available, otherwise CPU."""
+    import torch
+
     if torch.backends.mps.is_available():
         return "mps"
     return "cpu"
@@ -21,6 +19,8 @@ def get_model():
     global _model
 
     if _model is None:
+        import whisper
+
         device = get_device()
         print(f"Loading Whisper '{MODEL_NAME}' on {device}...")
         _model = whisper.load_model(MODEL_NAME, device=device)

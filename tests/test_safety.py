@@ -1,10 +1,14 @@
+import sys
+
 import pytest
+from pydantic import ValidationError
 
 from app.gemma_extractor import (
     ExtractionResult,
     _apply_safety_rules,
     _apply_transaction_type_rules,
     _check_amount_against_transcript,
+    extract_transaction,
 )
 
 
@@ -102,3 +106,22 @@ def test_actual_payment_remains_payment():
 
     assert result.transaction_type == "payment"
     assert result.needs_confirmation is False
+
+
+def test_empty_transcript_is_rejected():
+    for bad in ("", "   \n\t  "):
+        with pytest.raises(ValueError, match="empty"):
+            extract_transaction(bad)
+
+
+def test_decimal_amount_is_rejected_by_schema():
+    with pytest.raises(ValidationError):
+        make(amount=340.5)
+
+
+def test_importing_whisper_transcriber_is_lazy():
+    sys.modules.pop("app.whisper_transcriber", None)
+    import app.whisper_transcriber  # noqa: F401
+
+    assert "torch" not in sys.modules
+    assert "whisper" not in sys.modules
