@@ -34,9 +34,9 @@ AI only suggests. The ledger never saves an AI result without a human confirming
 
 - Whisper `medium` can mishear Bengali, Hindi and English mixed speech and may write names in different scripts. That is why voice is an assisted flow, not an automatic one.
 - Gemma 3 4B can still misread a sentence. The safety rules reduce that risk but do not remove it.
-- No live demo: it needs Ollama and Whisper on your machine. Voice is slow on CPU.
 - Single user, single shop. No login, no backup, no multi-device sync.
-- Tested on the rules and the ledger code, not on a large set of real voice recordings.
+- Tested on the rules, demo extractor and ledger code, not on a large set of real voice recordings.
+- The demo mode uses a scripted extractor on typed or sample sentences; it is **not** the real voice flow (real voice needs local Whisper and Ollama with `gemma3:4b`).
 
 ## Requirements
 
@@ -44,6 +44,20 @@ AI only suggests. The ledger never saves an AI result without a human confirming
 - FFmpeg
 - [Ollama](https://ollama.com) with the `gemma3:4b` model
 - Disk space and time for the Whisper `medium` model download
+
+## Demo mode (no Ollama or Whisper)
+
+Set `OPENKHATA_DEMO=1` (or run the app when Ollama is not reachable) to launch OpenKhata in demo mode:
+
+```bash
+OPENKHATA_DEMO=1 python -m streamlit run app/ui.py
+```
+
+Demo mode replaces Whisper and Gemma with a deterministic scripted extractor for typed or sample sentences (for example `"Rahul ne 500 ka saman liya"` or `"Sita paid 200"`). The app shows a banner reading **"Demo mode: scripted extractor, no AI model"**.
+
+- It is **not** the real voice flow and does not run any AI model.
+- The same post-extraction safety rules still run (two-amounts rule, quantity filtering, future-promise check, explicit confirmation before saving).
+- Sample sentences use made-up customers only.
 
 ## Setup
 
@@ -68,7 +82,7 @@ pip install -r requirements-dev.txt
 pytest -q
 ```
 
-30 tests cover the extraction safety rules, the SQLite ledger (using a temporary database, including duplicate-submit idempotency and database-level constraints) and the WhatsApp link. They do not need Ollama, Whisper, or PyTorch installed.
+42 tests cover the extraction safety rules, demo mode (scripted extractor and banner logic), the SQLite ledger (using a temporary database, including duplicate-submit idempotency and database-level constraints) and the WhatsApp link. They do not need Ollama, Whisper, or PyTorch installed.
 
 ## License
 
