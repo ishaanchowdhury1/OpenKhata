@@ -1,8 +1,21 @@
+import os
+import sys
 import uuid
 from pathlib import Path
 
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
 import streamlit as st
 
+from app.demo import (
+    DEMO_BANNER_TEXT,
+    SAMPLE_SENTENCES,
+    demo_banner_message,
+    demo_extract_transaction,
+    resolve_demo_mode,
+)
 from app.ledger import (
     init_db,
     get_all_customers,
@@ -22,11 +35,30 @@ init_db()
 AUDIO_DIR = Path("data/audio")
 AUDIO_DIR.mkdir(parents=True, exist_ok=True)
 
+
+def _get_effective_env() -> dict[str, str]:
+    env = dict(os.environ)
+    try:
+        if "OPENKHATA_DEMO" in st.secrets:
+            env.setdefault("OPENKHATA_DEMO", str(st.secrets["OPENKHATA_DEMO"]))
+    except Exception:
+        pass
+    return env
+
+
+@st.cache_data(ttl=15)
+def _check_demo_mode(env_demo_flag: str) -> tuple[bool, str]:
+    return resolve_demo_mode(env={"OPENKHATA_DEMO": env_demo_flag})
+
+
 st.set_page_config(
     page_title="OpenKhata",
     page_icon="📒",
     layout="wide",
 )
+
+_effective_env = _get_effective_env()
+IS_DEMO_MODE, DEMO_REASON = _check_demo_mode(_effective_env.get("OPENKHATA_DEMO", ""))
 
 
 # ---------------------------------------------------------
@@ -62,6 +94,9 @@ if "voice_extraction_id" not in st.session_state:
 st.title("📒 OpenKhata")
 st.caption("Local-first khata ledger")
 
+if IS_DEMO_MODE:
+    st.warning(demo_banner_message(DEMO_REASON))
+
 if st.session_state.success_message:
     st.success(st.session_state.success_message)
     st.session_state.success_message = None
@@ -69,7 +104,7 @@ if st.session_state.success_message:
 
 tab1, tab2, tab3 = st.tabs([
     "📝 Quick Entry",
-    "🎙️ Voice Entry",
+    "🧪 Demo Entry" if IS_DEMO_MODE else "🎙️ Voice Entry",
     "📒 Ledger",
 ])
 
@@ -218,77 +253,126 @@ with tab1:
 
 with tab2:
 
-    st.subheader("🎙️ Voice entry")
+    if IS_DEMO_MODE:
+        st.subheader("🧪 Demo entry (typed sentence)")
+        st.info(
+            f"{DEMO_BANNER_TEXT}. Pick a sample sentence or type your own. "
+            "Nothing is saved until you confirm it."
+        )
 
-    st.info(
-        "Record a short shop-style sentence. "
-        "Whisper transcribes it locally, then Gemma extracts "
-        "the transaction. Nothing is saved until you confirm it."
-    )
+        sample_choice = st.selectbox(
+            "Sample sentence",
+            ["(Type my own)"] + SAMPLE_SENTENCES,
+            key="demo_sample_choice",
+        )
 
-    voice_version = st.session_state.voice_version
+        default_demo_text = (
+            "" if sample_choice == "(Type my own)" else sample_choice
+        )
 
-    audio = st.audio_input(
-        "Record a transaction",
-        key=f"voice_audio_{voice_version}",
-    )
-
-    if audio is not None:
-
-        process_key = f"process_voice_{voice_version}"
+        typed_sentence = st.text_input(
+            "Transaction sentence",
+            value=default_demo_text,
+            placeholder="e.g. Rahul ne 500 ka saman liya",
+            key=f"demo_sentence_{sample_choice}",
+        )
 
         if st.button(
-            "🔎 Transcribe and extract",
+            "🔎 Run scripted extractor",
             type="primary",
             use_container_width=True,
-            key=process_key,
+            key="demo_extract_button",
         ):
-
-            audio_id = uuid.uuid4().hex[:12]
-
-            suffix = Path(audio.name).suffix or ".wav"
-            audio_path = AUDIO_DIR / f"voice_{audio_id}{suffix}"
-
-            audio_path.write_bytes(audio.getvalue())
-
-            try:
-
-                with st.spinner(
-                    "Whisper is transcribing locally..."
-                ):
-                    from app.whisper_transcriber import transcribe_audio
-
-                    transcript = transcribe_audio(audio_path)
-
-                if not transcript.strip():
-                    st.error(
-                        "No speech was detected. "
-                        "Please record again, preferably for 5–10 seconds."
-                    )
-
-                else:
-
-                    st.session_state.voice_transcript = transcript
-
-                    with st.spinner(
-                        "Gemma is extracting the transaction locally..."
-                    ):
-                        from app.gemma_extractor import extract_transaction
-
-                        result = extract_transaction(transcript)
-
+            if not typed_sentence.strip():
+                st.error("Enter a transaction sentence first.")
+            else:
+                try:
+                    result = demo_extract_transaction(typed_sentence)
+                    st.session_state.voice_transcript = typed_sentence.strip()
                     st.session_state.voice_result = result
                     st.session_state.voice_extraction_id = uuid.uuid4().hex
-
-                    st.success("Extraction complete.")
-
+                    st.success("Scripted extraction complete.")
                     st.rerun()
+                except Exception as exc:
+                    st.error(f"Extraction failed: {exc}")
 
-            except Exception as exc:
+        st.caption(
+            "Real voice recording (local Whisper + Gemma 3 4B via Ollama) is "
+            "disabled in demo mode."
+        )
 
-                st.error(
-                    f"Voice processing failed: {exc}"
-                )
+    else:
+        st.subheader("🎙️ Voice entry")
+
+        st.info(
+            "Record a short shop-style sentence. "
+            "Whisper transcribes it locally, then Gemma extracts "
+            "the transaction. Nothing is saved until you confirm it."
+        )
+
+        voice_version = st.session_state.voice_version
+
+        audio = st.audio_input(
+            "Record a transaction",
+            key=f"voice_audio_{voice_version}",
+        )
+
+        if audio is not None:
+
+            process_key = f"process_voice_{voice_version}"
+
+            if st.button(
+                "🔎 Transcribe and extract",
+                type="primary",
+                use_container_width=True,
+                key=process_key,
+            ):
+
+                audio_id = uuid.uuid4().hex[:12]
+
+                suffix = Path(audio.name).suffix or ".wav"
+                audio_path = AUDIO_DIR / f"voice_{audio_id}{suffix}"
+
+                audio_path.write_bytes(audio.getvalue())
+
+                try:
+
+                    with st.spinner(
+                        "Whisper is transcribing locally..."
+                    ):
+                        from app.whisper_transcriber import transcribe_audio
+
+                        transcript = transcribe_audio(audio_path)
+
+                    if not transcript.strip():
+                        st.error(
+                            "No speech was detected. "
+                            "Please record again, preferably for 5–10 seconds."
+                        )
+
+                    else:
+
+                        st.session_state.voice_transcript = transcript
+
+                        with st.spinner(
+                            "Gemma is extracting the transaction locally..."
+                        ):
+                            from app.gemma_extractor import extract_transaction
+
+                            result = extract_transaction(transcript)
+
+                        st.session_state.voice_result = result
+                        st.session_state.voice_extraction_id = uuid.uuid4().hex
+
+                        st.success("Extraction complete.")
+
+                        st.rerun()
+
+                except Exception as exc:
+
+                    st.error(
+                        f"Voice processing failed: {exc}"
+                    )
 
 
     # -----------------------------------------------------
@@ -320,7 +404,10 @@ with tab2:
             or "current"
         )
 
-        st.markdown("### 🤖 Gemma extraction")
+        if IS_DEMO_MODE:
+            st.markdown("### 🧪 Scripted extraction (demo mode)")
+        else:
+            st.markdown("### 🤖 Gemma extraction")
 
         if result.needs_confirmation:
 
@@ -331,8 +418,13 @@ with tab2:
 
         else:
 
+            extractor_label = (
+                "The scripted demo extractor"
+                if IS_DEMO_MODE
+                else "Gemma"
+            )
             st.success(
-                "Gemma extracted this entry. "
+                f"{extractor_label} extracted this entry. "
                 "Please check it before saving."
             )
 
