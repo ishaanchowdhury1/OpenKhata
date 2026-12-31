@@ -4,6 +4,8 @@
 
 A local-first digital khata (credit ledger) for a small kirana shop. It is a working prototype built for a real shop's use case, with voice entry that always asks the shopkeeper to confirm before saving.
 
+Live demo: https://openkhata-demo.streamlit.app (demo mode, scripted extractor, data resets)
+
 Everything runs on your own computer. There is no cloud service and no account.
 
 ## How it works
@@ -58,6 +60,12 @@ Demo mode replaces Whisper and Gemma with a deterministic scripted extractor for
 - It is **not** the real voice flow and does not run any AI model.
 - The same post-extraction safety rules still run (two-amounts rule, quantity filtering, future-promise check, explicit confirmation before saving).
 - Sample sentences use made-up customers only.
+
+### Screenshots
+
+![Demo mode confirmation screen](docs/demo-confirm-screen.png)
+
+![Demo mode ledger showing updated balance](docs/demo-ledger-balance.png)
 
 ## Setup
 
